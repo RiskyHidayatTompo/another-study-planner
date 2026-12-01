@@ -1,0 +1,11 @@
+{
+  "name": "smart-study-planner",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Smart Study Planner - MoonKnight Edition (static site + Supabase)",
+  "scripts": {
+    "build": "node build.js",
+    "dev": "npx serve frontend"
+  },
+  "engines": { "node": ">=18" }
+}
