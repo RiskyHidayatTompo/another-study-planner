@@ -314,8 +314,16 @@ $all('.chip[data-filter]').forEach(chip => {
   });
 });
 
+// Tugas selesai disembunyikan dari daftar setelah 2 hari (data & statistik tetap tersimpan)
+const DONE_VISIBLE_MS = 2 * 864e5;
+const isExpiredDone = t => t.status === 'selesai' && t.completed_at && Date.now() - new Date(t.completed_at) > DONE_VISIBLE_MS;
+
 function renderTasks() {
-  let items = [...state.tasks];
+  const doneAll = state.tasks.filter(t => t.status === 'selesai').length;
+  const clearBtn = $('#clearDoneBtn');
+  clearBtn.classList.toggle('is-hidden', doneAll === 0);
+  clearBtn.innerHTML = `<i class="fa-solid fa-broom"></i> Hapus Semua Selesai (${doneAll})`;
+  let items = state.tasks.filter(t => !isExpiredDone(t));
   if (state.taskFilter === 'urgent') items = items.filter(t => t.priority === 'urgent');
   else if (state.taskFilter !== 'semua') items = items.filter(t => t.status === state.taskFilter);
 
@@ -809,6 +817,15 @@ $('#shopGrid').addEventListener('click', async (e) => {
     }
   } catch (err) { toast(err.message, 'error'); }
   renderRewards();
+});
+
+$('#clearDoneBtn').addEventListener('click', async () => {
+  const n = state.tasks.filter(t => t.status === 'selesai').length;
+  if (!n || !confirm(`Hapus ${n} tugas yang sudah selesai? Tindakan ini tidak bisa dibatalkan.`)) return;
+  const btn = $('#clearDoneBtn'); btn.disabled = true;
+  try { const r = await Api.deleteCompletedTasks(); await loadAllData(); renderAll(); toast(`${r.deleted} tugas selesai dihapus 🧹`); }
+  catch (e) { toast(e.message, 'error'); }
+  finally { btn.disabled = false; }
 });
 
 /* ============================ Navigation ============================ */
