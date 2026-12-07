@@ -87,6 +87,7 @@
       <button class="nav-item" data-view="tugas"><i class="fa-solid fa-list-check"></i><span>Tugas</span></button>
       <button class="nav-item" data-view="catatan"><i class="fa-solid fa-note-sticky"></i><span>Catatan</span></button>
       <button class="nav-item" data-view="laporan"><i class="fa-solid fa-file-lines"></i><span>Laporan Mingguan</span></button>
+      <button class="nav-item" data-view="hadiah"><i class="fa-solid fa-trophy"></i><span>Hadiah</span></button>
       <button class="nav-item" data-view="statistik"><i class="fa-solid fa-chart-line"></i><span>Statistik</span></button>
       <button class="nav-item" data-view="profile"><i class="fa-solid fa-user-shield"></i><span>Profile</span></button>
     </nav>
@@ -267,6 +268,15 @@
           <button type="button" class="btn btn--ghost" id="weeklyTargetSave">Simpan target</button>
         </div>
       </div>
+    </section>
+
+    <section class="view" id="view-hadiah">
+      <div class="rep-grid">
+        <div class="panel rep-tile"><small class="muted">Gelar</small><strong id="rwTitle">—</strong></div>
+        <div class="panel rep-tile"><small class="muted">Koin 🪙</small><strong id="rwCoins">0</strong><small class="muted">1 koin per 5 XP</small></div>
+      </div>
+      <div class="panel"><h3 class="panel__title"><i class="fa-solid fa-store"></i> Toko Hadiah</h3><div class="shop-grid" id="shopGrid"></div></div>
+      <div class="panel"><h3 class="panel__title"><i class="fa-solid fa-medal"></i> Achievement <small class="muted" id="achCount"></small></h3><div class="shop-grid" id="achGrid"></div></div>
     </section>
 
     <section class="view" id="view-statistik">
