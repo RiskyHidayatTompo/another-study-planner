@@ -129,6 +129,7 @@ function renderAll() {
     ['Top XP', renderTopXp], ['Dashboard', renderDashboard], ['Jadwal', renderWeekGrid], ['Tugas', renderTasks],
     ['Profile', renderProfile], ['Grafik', renderCharts], ['Fokus & Misi', renderFocusPage],
     ['Catatan', renderNotes], ['Laporan', renderReport], ['Hadiah', renderRewards],
+    ['Pengingat', renderReminders], ['Notifikasi', checkReminders],
   ];
   const failed = [];
   steps.forEach(([label, fn]) => {
@@ -831,6 +832,55 @@ $('#clearDoneBtn').addEventListener('click', async () => {
   catch (e) { toast(e.message, 'error'); }
   finally { btn.disabled = false; }
 });
+
+/* ============================ Pengingat deadline (< 24 jam) ============================ */
+// Notifikasi browser hanya berjalan selama aplikasi terbuka di tab (tanpa server push).
+const REMIND_MS = 24 * 3600e3;
+const notifiedMem = new Set();
+
+function dueSoon() {
+  const now = Date.now();
+  return state.tasks.filter(t => t.status !== 'selesai' && t.deadline && new Date(t.deadline) - now <= REMIND_MS)
+    .sort((a, b) => new Date(a.deadline) - new Date(b.deadline));
+}
+function leftText(t) {
+  const ms = new Date(t.deadline) - Date.now(), abs = Math.abs(ms);
+  const m = Math.floor(abs / 6e4), d = Math.floor(m / 1440), j = Math.floor((m % 1440) / 60);
+  const txt = d ? `${d} hari ${j} jam` : j ? `${j} jam ${m % 60} menit` : `${m} menit`;
+  return ms < 0 ? `Terlambat ${txt}` : `${txt} lagi`;
+}
+
+function renderReminders() {
+  const list = dueSoon();
+  $('#deadlineAlert').classList.toggle('has-items', list.length > 0);
+  $('#deadlineAlertList').innerHTML = list.map(t =>
+    `<li><span>${escapeHtml(t.title)}</span><strong class="${new Date(t.deadline) < Date.now() ? 'is-late' : ''}">${leftText(t)}</strong></li>`).join('')
+    || '<li class="muted">Tidak ada deadline dalam 24 jam ke depan 🌙</li>';
+  $('#notifBtn').classList.toggle('is-hidden', !('Notification' in window) || Notification.permission !== 'default');
+}
+
+function checkReminders() {
+  if (!state.user) return;
+  const fresh = dueSoon().filter(t => new Date(t.deadline) > Date.now()).filter(t => {
+    const key = `mk-notified:${t.id}:${t.deadline}`;
+    if (notifiedMem.has(key)) return false;
+    notifiedMem.add(key);
+    try { if (localStorage.getItem(key)) return false; localStorage.setItem(key, '1'); } catch { /* storage tidak tersedia */ }
+    return true;
+  });
+  if (!fresh.length) return;
+  toast(`⏰ ${fresh.length} tugas deadline &lt; 24 jam: ${fresh.slice(0, 2).map(t => escapeHtml(t.title)).join(', ')}${fresh.length > 2 ? '…' : ''}`);
+  if ('Notification' in window && Notification.permission === 'granted') {
+    fresh.forEach(t => new Notification('⏰ Deadline kurang dari 24 jam', { body: `${t.title} — ${leftText(t)}`, icon: 'apple-touch-icon.png', tag: `mk-${t.id}` }));
+  }
+}
+
+$('#notifBtn').addEventListener('click', async () => {
+  const r = await Notification.requestPermission();
+  toast(r === 'granted' ? 'Notifikasi browser aktif 🔔' : 'Notifikasi tidak diizinkan di browser', r === 'granted' ? '' : 'error');
+  renderReminders(); checkReminders();
+});
+setInterval(() => { if (state.user) { renderReminders(); checkReminders(); } }, 60000);
 
 /* ============================ Navigation ============================ */
 const VIEW_TITLES = {
