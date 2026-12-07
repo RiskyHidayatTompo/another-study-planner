@@ -172,6 +172,10 @@
       const result = await run(requireClient().rpc('set_task_status', { p_task_id: Number(id), p_status: status }));
       return { task: result.task, user: await loadUser(), leveledUp: !!result.leveledUp };
     },
+    async deleteCompletedTasks() {
+      const rows = await run(requireClient().from('tasks').delete().eq('status', 'selesai').select('id'));
+      return { deleted: rows.length };
+    },
     async deleteTask(id) {
       await run(requireClient().from('tasks').delete().eq('id', id));
       return { ok: true };
