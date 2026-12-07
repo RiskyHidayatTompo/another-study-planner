@@ -123,17 +123,18 @@ async function loadAllData() {
   state.purchases = await Api.getPurchases();
 }
 
+// Tiap bagian digambar terpisah: kalau satu gagal, bagian lain tetap tampil dan error-nya ditampilkan di layar.
 function renderAll() {
-  renderTopXp();
-  renderDashboard();
-  renderWeekGrid();
-  renderTasks();
-  renderProfile();
-  renderCharts();
-  renderFocusPage();
-  renderNotes();
-  renderReport();
-  renderRewards();
+  const steps = [
+    ['Top XP', renderTopXp], ['Dashboard', renderDashboard], ['Jadwal', renderWeekGrid], ['Tugas', renderTasks],
+    ['Profile', renderProfile], ['Grafik', renderCharts], ['Fokus & Misi', renderFocusPage],
+    ['Catatan', renderNotes], ['Laporan', renderReport], ['Hadiah', renderRewards],
+  ];
+  const failed = [];
+  steps.forEach(([label, fn]) => {
+    try { fn(); } catch (e) { console.error(`Gagal render ${label}:`, e); failed.push(`${label}: ${e.message}`); }
+  });
+  if (failed.length) toast(`Gagal menampilkan ${failed.join(' | ')}`, 'error');
 }
 
 /* ============================ Top XP ring ============================ */
@@ -915,7 +916,8 @@ initAuthTabs();
   try {
     const { user } = await Api.me();
     await enterApp(user);
-  } catch {
-    // belum login — tampilkan auth gate (default)
+  } catch (e) {
+    // "Belum login" = normal, tampilkan auth gate. Error lain harus terlihat, bukan ditelan diam-diam.
+    if (!/Belum login/i.test((e && e.message) || '')) { console.error(e); toast(`Gagal memuat data: ${e.message}`, 'error'); }
   }
 })();
