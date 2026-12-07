@@ -55,6 +55,7 @@
       rank: Gamify.rankFromLevel(level),
       badges: profile.badges || [],
       avatar_url: profile.avatar_url || null,
+      weekly_target: profile.weekly_target_minutes || 300,
       role: profile.role,
     };
   }
@@ -188,15 +189,15 @@
     },
 
     /* ---------------- Focus, Misi, Streak ---------------- */
-    async finishFocus(minutes) {
-      const r = await run(requireClient().rpc('finish_focus', { p_minutes: Math.round(minutes) }));
+    async finishFocus(minutes, course) {
+      const r = await run(requireClient().rpc('finish_focus', { p_minutes: Math.round(minutes), p_course: course || null }));
       return { gained: r.gained, user: await loadUser() };
     },
     async getActivity() {
       const c = requireClient();
       const since = new Date(Date.now() - 120 * 864e5).toISOString();
       const [sessions, progress, claims] = await Promise.all([
-        run(c.from('study_sessions').select('minutes, created_at').gte('created_at', since)),
+        run(c.from('study_sessions').select('minutes, course, created_at').gte('created_at', since)),
         run(c.from('progress').select('task_id, event, created_at').gte('created_at', since)),
         run(c.from('quest_claims').select('quest_id, day').gte('day', new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10))),
       ]);
@@ -235,6 +236,14 @@
     async noteFileUrl(path) {
       const d = await run(requireClient().storage.from('notes').createSignedUrl(path, 3600));
       return d.signedUrl;
+    },
+
+    async setWeeklyTarget(minutes) {
+      const m = Math.round(minutes);
+      if (!(m >= 30 && m <= 6000)) throw new Error('Target harus antara 0,5 dan 100 jam.');
+      const { data: { session } } = await requireClient().auth.getSession();
+      await run(requireClient().from('profiles').update({ weekly_target_minutes: m }).eq('id', session.user.id));
+      return m;
     },
 
     /* ---------------- Foto profil (Supabase Storage) ---------------- */
