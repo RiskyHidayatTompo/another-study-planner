@@ -480,3 +480,17 @@ input,select{ font-family:inherit; }
 .rep-eval{ margin:0 0 1rem; color:var(--silver); }
 .rep-input{ width:5rem; margin-left:.4rem; padding:.35rem .5rem; background:var(--void); color:var(--white); border:1px solid var(--moon-dim); border-radius:8px; }
 .focus-course{ display:block; margin:1rem auto 0; padding:.45rem .7rem; background:var(--void); color:var(--white); border:1px solid var(--moon-dim); border-radius:10px; max-width:100%; }
+
+/* ---- Hadiah: toko & achievement ---- */
+.shop-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(165px, 1fr)); gap:.8rem; }
+.shop-item{ display:flex; flex-direction:column; align-items:center; gap:.5rem; text-align:center; padding:1rem .8rem; background:var(--void); border:1px solid var(--hairline); border-radius:12px; }
+.shop-item.is-on{ border-color:var(--moon-glow); box-shadow:0 0 14px rgba(126,200,255,.25); }
+.shop-item.is-locked{ opacity:.55; }
+.shop-item__icon{ font-size:2rem; }
+/* Tema (dibeli di toko): menimpa warna aksen */
+body[data-theme="forest"]{ --moon:#3ddc97; --moon-glow:#9bf5cf; --moon-dim:#1f7a56; }
+body[data-theme="crimson"]{ --moon:#ff5d73; --moon-glow:#ffb0bb; --moon-dim:#a12c3d; }
+body[data-theme="gold"]{ --moon:#f5b942; --moon-glow:#ffe2a0; --moon-dim:#a67a1c; }
+/* Bingkai avatar */
+body[data-frame="gold"] .profile-avatar{ border-radius:50%; box-shadow:0 0 0 4px #f5c542, 0 0 22px rgba(245,197,66,.7); }
+body[data-frame="neon"] .profile-avatar{ border-radius:50%; box-shadow:0 0 0 3px #ff3df0, 0 0 26px #00e5ff; }
