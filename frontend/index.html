@@ -126,6 +126,13 @@
 
     <!-- ---------- DASHBOARD ---------- -->
     <section class="view is-active" id="view-dashboard">
+      <div class="panel deadline-alert" id="deadlineAlert">
+        <div class="deadline-alert__head">
+          <strong><i class="fa-solid fa-bell"></i> Pengingat Deadline <small class="muted">· kurang dari 24 jam</small></strong>
+          <button type="button" class="btn btn--ghost is-hidden" id="notifBtn"><i class="fa-solid fa-bell-concierge"></i> Aktifkan notifikasi browser</button>
+        </div>
+        <ul class="history" id="deadlineAlertList"></ul>
+      </div>
       <div class="ai-banner" id="aiRecommendation">
         <i class="fa-solid fa-bolt"></i>
         <div>
