@@ -174,7 +174,10 @@
       <div class="panel">
         <div class="panel__header">
           <h3 class="panel__title"><i class="fa-solid fa-list-check"></i> Daftar Tugas</h3>
-          <button class="btn btn--primary" id="addTaskBtn"><i class="fa-solid fa-plus"></i> Tambah Tugas</button>
+          <div style="display:flex;gap:.6rem;flex-wrap:wrap">
+            <button class="btn btn--ghost is-hidden" id="clearDoneBtn"></button>
+            <button class="btn btn--primary" id="addTaskBtn"><i class="fa-solid fa-plus"></i> Tambah Tugas</button>
+          </div>
         </div>
         <div class="task-filters">
           <button class="chip is-active" data-filter="semua">Semua</button>
