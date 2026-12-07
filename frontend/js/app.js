@@ -130,6 +130,7 @@ function renderAll() {
   renderCharts();
   renderFocusPage();
   renderNotes();
+  renderReport();
 }
 
 /* ============================ Top XP ring ============================ */
@@ -535,6 +536,10 @@ function calcStreak(byDay) {
 }
 
 function renderFocusPage() {
+  const courses = [...new Set([...state.schedules.map(s => s.course_name), ...state.notes.map(n => n.course), ...state.activity.sessions.map(s => s.course)].filter(Boolean))].sort();
+  const cs = $('#focusCourse'), curCourse = cs.value;
+  cs.innerHTML = '<option value="">Mata kuliah: Umum</option>' + courses.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+  cs.value = curCourse;
   const stats = dailyStats(), today = dayKey(new Date());
   const claimed = new Set(state.activity.claims.filter(c => c.day === today).map(c => c.quest_id));
   $('#questList').innerHTML = QUESTS.map(q => {
@@ -585,7 +590,7 @@ async function timerDone() {
   const wasFocus = timer.mode === 'focus', mins = minsOf('#focusMin');
   timerReset();
   if (wasFocus) {
-    try { const r = await Api.finishFocus(mins); state.user = r.user; renderTopXp(); renderProfile(); await loadAllData(); renderFocusPage(); toast(`Sesi selesai! +${r.gained} XP 📚`); }
+    try { const r = await Api.finishFocus(mins, $('#focusCourse').value); state.user = r.user; renderTopXp(); renderProfile(); await loadAllData(); renderFocusPage(); toast(`Sesi selesai! +${r.gained} XP 📚`); }
     catch (e) { toast(e.message, 'error'); }
     setMode('break');
   } else { toast('Istirahat selesai. Siap fokus lagi? 🌙'); setMode('focus'); }
@@ -682,6 +687,48 @@ $('#noteList').addEventListener('click', async (e) => {
   } catch (err) { toast(err.message, 'error'); }
 });
 
+/* ============================ Laporan Mingguan ============================ */
+function weekStart(offset) {                      // Senin 00:00 waktu lokal; offset 0 = minggu ini, 1 = minggu lalu
+  const d = new Date(); d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7) - 7 * offset);
+  return d;
+}
+function weekStats(offset) {
+  const s = weekStart(offset), e = new Date(s); e.setDate(e.getDate() + 7);
+  const inRange = x => { const t = new Date(x); return t >= s && t < e; };
+  const sess = state.activity.sessions.filter(r => inRange(r.created_at));
+  const done = state.activity.progress.filter(r => r.event === 'task_completed' && inRange(r.created_at));
+  const byCourse = {};
+  sess.forEach(r => { if (r.course) byCourse[r.course] = (byCourse[r.course] || 0) + r.minutes; });
+  return {
+    minutes: sess.reduce((n, r) => n + r.minutes, 0), tasks: done.length,
+    days: new Set([...sess, ...done].map(r => dayKey(r.created_at))).size,
+    top: Object.entries(byCourse).sort((a, b) => b[1] - a[1])[0] || null,
+  };
+}
+const fmtMin = m => m >= 60 ? `${Math.floor(m / 60)} j ${m % 60} m` : `${m} m`;
+const fmtDelta = (cur, prev) => prev === 0 ? (cur > 0 ? '▲ baru minggu ini' : 'sama seperti minggu lalu')
+  : cur === prev ? 'sama seperti minggu lalu' : `${cur > prev ? '▲' : '▼'} ${Math.abs(Math.round((cur - prev) / prev * 100))}% vs minggu lalu`;
+
+function renderReport() {
+  const cur = weekStats(0), prev = weekStats(1), target = state.user.weekly_target || 300;
+  $('#repTime').textContent = fmtMin(cur.minutes);   $('#repTimeD').textContent = fmtDelta(cur.minutes, prev.minutes);
+  $('#repTasks').textContent = cur.tasks;            $('#repTasksD').textContent = fmtDelta(cur.tasks, prev.tasks);
+  $('#repDays').textContent = `${cur.days}/7`;       $('#repDaysD').textContent = fmtDelta(cur.days, prev.days);
+  $('#repTop').textContent = cur.top ? cur.top[0] : '—';
+  $('#repTopD').textContent = cur.top ? `${fmtMin(cur.top[1])} · minggu lalu: ${prev.top ? prev.top[0] : '—'}` : 'Pilih mata kuliah saat sesi fokus';
+  const pct = Math.min(100, Math.round(cur.minutes / target * 100)), left = target - cur.minutes;
+  const daysLeft = 7 - ((new Date().getDay() + 6) % 7);
+  $('#repBar').style.width = pct + '%';
+  $('#repEval').textContent = left <= 0 ? `🎉 Target tercapai! ${fmtMin(cur.minutes)} dari target ${fmtMin(target)}.`
+    : `${pct}% dari target ${fmtMin(target)}. Kurang ${fmtMin(left)} lagi (±${Math.ceil(left / daysLeft)} menit/hari selama ${daysLeft} hari).`;
+  if (document.activeElement !== $('#weeklyTarget')) $('#weeklyTarget').value = +(target / 60).toFixed(1);
+}
+$('#weeklyTargetSave').addEventListener('click', async () => {
+  try { state.user.weekly_target = await Api.setWeeklyTarget(parseFloat($('#weeklyTarget').value) * 60); renderReport(); toast('Target mingguan disimpan 🎯'); }
+  catch (e) { toast(e.message, 'error'); }
+});
+
 /* ============================ Navigation ============================ */
 const VIEW_TITLES = {
   dashboard: ['Dashboard','Ringkasan aktivitas malam ini'],
@@ -689,6 +736,7 @@ const VIEW_TITLES = {
   tugas: ['Tugas','Kalahkan deadline satu per satu'],
   fokus: ['Fokus & Misi','Belajar, selesaikan misi, jaga streak'],
   catatan: ['Catatan','Ringkasan materi per mata kuliah'],
+  laporan: ['Laporan Mingguan','Hasil belajarmu minggu ini'],
   statistik: ['Statistik','Pantau progres perjuanganmu'],
   profile: ['Profile','Level, rank, dan pencapaianmu'],
 };
