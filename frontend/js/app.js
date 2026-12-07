@@ -451,6 +451,9 @@ $('#avatarInput').addEventListener('change', async (e) => {
 });
 
 /* ============================ Charts ============================ */
+// Ukuran grafik diatur oleh kotak .chart-box (tinggi tetap), bukan oleh lebar layar
+if (window.Chart) Chart.defaults.maintainAspectRatio = false;
+
 function renderCharts() {
   const done = state.tasks.filter(t => t.status === 'selesai').length;
   const proses = state.tasks.filter(t => t.status === 'proses').length;
