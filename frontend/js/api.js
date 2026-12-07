@@ -163,7 +163,6 @@
     async updateTask(id, payload) {
       const body = pick(payload, TASK_FIELDS);
       if ('deadline' in body) body.deadline = normDeadline(body.deadline);
-      body.updated_at = new Date().toISOString();
       const row = await run(requireClient().from('tasks').update(body).eq('id', id).select().single());
       return { task: row };
     },
