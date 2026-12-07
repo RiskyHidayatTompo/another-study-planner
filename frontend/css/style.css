@@ -471,3 +471,12 @@ input,select{ font-family:inherit; }
 .note{ padding:.8rem 1rem; margin-bottom:.6rem; background:var(--void); border:1px solid var(--hairline); border-radius:12px; }
 .note__head{ display:flex; justify-content:space-between; align-items:center; gap:.5rem; }
 .note__body{ white-space:pre-wrap; margin:.5rem 0; color:var(--silver); font-size:.92rem; }
+
+/* ---- Laporan Mingguan ---- */
+.rep-grid{ display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:1rem; margin-bottom:1rem; }
+.rep-tile{ display:flex; flex-direction:column; gap:.3rem; }
+.rep-tile strong{ font:700 1.7rem var(--font-body); color:var(--white); overflow-wrap:anywhere; }
+.rep-bar{ height:12px; margin:.8rem 0; }
+.rep-eval{ margin:0 0 1rem; color:var(--silver); }
+.rep-input{ width:5rem; margin-left:.4rem; padding:.35rem .5rem; background:var(--void); color:var(--white); border:1px solid var(--moon-dim); border-radius:8px; }
+.focus-course{ display:block; margin:1rem auto 0; padding:.45rem .7rem; background:var(--void); color:var(--white); border:1px solid var(--moon-dim); border-radius:10px; max-width:100%; }
