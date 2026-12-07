@@ -14,6 +14,7 @@ const state = {
   charts: {},
   activity: { sessions: [], progress: [], claims: [] },
   notes: [],
+  purchases: [],
 };
 
 /* ============================ Helpers ============================ */
@@ -119,6 +120,7 @@ async function loadAllData() {
   state.schedules = schedRes.schedules;
   state.activity = await Api.getActivity();
   state.notes = await Api.getNotes();
+  state.purchases = await Api.getPurchases();
 }
 
 function renderAll() {
@@ -131,6 +133,7 @@ function renderAll() {
   renderFocusPage();
   renderNotes();
   renderReport();
+  renderRewards();
 }
 
 /* ============================ Top XP ring ============================ */
@@ -729,6 +732,85 @@ $('#weeklyTargetSave').addEventListener('click', async () => {
   catch (e) { toast(e.message, 'error'); }
 });
 
+/* ============================ Hadiah: Koin, Toko, Achievement ============================ */
+// Harga HARUS sama dengan fungsi SQL shop_price() — server yang memverifikasi.
+const SHOP = [
+  { id: 'theme_forest',  slot: 'theme', name: 'Tema Hutan Malam',  icon: '🌲', price: 60 },
+  { id: 'theme_crimson', slot: 'theme', name: 'Tema Bulan Merah',  icon: '🌑', price: 60 },
+  { id: 'theme_gold',    slot: 'theme', name: 'Tema Emas Purnama', icon: '🌕', price: 120 },
+  { id: 'frame_gold',    slot: 'frame', name: 'Bingkai Emas',      icon: '🥇', price: 80 },
+  { id: 'frame_neon',    slot: 'frame', name: 'Bingkai Neon',      icon: '💠', price: 100 },
+];
+const TITLES = [[1, 'Murid Baru'], [3, 'Pemburu Deadline'], [5, 'Ksatria Bulan'], [8, 'Moon Master'], [12, 'Legenda Purnama']];
+
+function achCtx() {
+  const { sessions, progress } = state.activity;
+  const ontime = progress.filter(r => { const t = state.tasks.find(x => x.id === r.task_id); return r.event === 'task_completed' && t && t.deadline && new Date(t.deadline) >= new Date(r.created_at); }).length;
+  return {
+    done: state.tasks.filter(t => t.status === 'selesai').length, ontime,
+    minutes: sessions.reduce((n, s) => n + s.minutes, 0), longest: Math.max(0, ...sessions.map(s => s.minutes)),
+    night: sessions.some(s => new Date(s.created_at).getHours() < 5),
+    streak: calcStreak(activityByDay()).best, notes: state.notes.length,
+    level: state.user.level, bought: state.purchases.length,
+  };
+}
+const ACHIEVEMENTS = [
+  { id: 'first',  icon: '🌱', name: 'Langkah Pertama',   desc: 'Selesaikan 1 tugas',          ok: c => c.done >= 1 },
+  { id: 'ten',    icon: '⚔️', name: 'Sang Penggiat',     desc: 'Selesaikan 10 tugas',         ok: c => c.done >= 10 },
+  { id: 'ontime', icon: '⏰', name: 'Tepat Waktu',        desc: '5 tugas selesai sebelum deadline', ok: c => c.ontime >= 5 },
+  { id: 'f60',    icon: '📖', name: 'Jam Pertama',        desc: 'Belajar total 60 menit',      ok: c => c.minutes >= 60 },
+  { id: 'f600',   icon: '🏃', name: 'Maraton 10 Jam',     desc: 'Belajar total 10 jam',        ok: c => c.minutes >= 600 },
+  { id: 's3',     icon: '🔥', name: 'Api Kecil',          desc: 'Streak 3 hari',               ok: c => c.streak >= 3 },
+  { id: 's7',     icon: '🌋', name: 'Api Besar',          desc: 'Streak 7 hari',               ok: c => c.streak >= 7 },
+  { id: 'n5',     icon: '📚', name: 'Kolektor Catatan',   desc: 'Buat 5 catatan',              ok: c => c.notes >= 5 },
+  { id: 'l5',     icon: '🌙', name: 'Ksatria Bulan',      desc: 'Capai level 5',               ok: c => c.level >= 5 },
+  { id: 'owl',    icon: '🦉', name: 'Burung Hantu',       desc: 'Selesaikan sesi fokus lewat tengah malam', ok: c => c.night, secret: true },
+  { id: 'iron',   icon: '🛡️', name: 'Tak Kenal Lelah',    desc: 'Satu sesi fokus ≥ 90 menit',  ok: c => c.longest >= 90, secret: true },
+  { id: 'style',  icon: '🎨', name: 'Kolektor Gaya',      desc: 'Beli 3 item di toko',         ok: c => c.bought >= 3, secret: true },
+];
+
+function applyCosmetics() {
+  const u = state.user;
+  document.body.dataset.theme = (u.theme || 'default').replace('theme_', '');
+  document.body.dataset.frame = (u.frame || 'default').replace('frame_', '');
+}
+
+function renderRewards() {
+  const u = state.user, spent = state.purchases.reduce((n, id) => n + ((SHOP.find(s => s.id === id) || {}).price || 0), 0);
+  const coins = Math.max(0, Math.floor(u.xp / 5) - spent);
+  $('#rwCoins').textContent = coins;
+  $('#rwTitle').textContent = TITLES.filter(t => u.level >= t[0]).pop()[1];
+  $('#shopGrid').innerHTML = SHOP.map(s => {
+    const owned = state.purchases.includes(s.id), on = u[s.slot] === s.id;
+    return `<div class="shop-item ${on ? 'is-on' : ''}"><div class="shop-item__icon">${s.icon}</div><strong>${s.name}</strong>
+      <button type="button" class="btn ${owned ? 'btn--ghost' : 'btn--primary'}" data-shop="${s.id}" ${!owned && coins < s.price ? 'disabled' : ''}>
+      ${on ? 'Dipakai ✓' : owned ? 'Pakai' : `🪙 ${s.price}`}</button></div>`;
+  }).join('') + `<div class="shop-item"><div class="shop-item__icon">↺</div><strong>Kembali ke default</strong>
+    <button type="button" class="btn btn--ghost" data-shop="reset">Reset tampilan</button></div>`;
+  const ctx = achCtx(), got = ACHIEVEMENTS.filter(a => a.ok(ctx));
+  $('#achCount').textContent = `${got.length}/${ACHIEVEMENTS.length}`;
+  $('#achGrid').innerHTML = ACHIEVEMENTS.map(a => {
+    const ok = got.includes(a);
+    return `<div class="shop-item ${ok ? 'is-on' : 'is-locked'}"><div class="shop-item__icon">${ok || !a.secret ? a.icon : '❓'}</div>
+      <strong>${ok || !a.secret ? a.name : 'Achievement Rahasia'}</strong><small class="muted">${ok || !a.secret ? a.desc : 'Terus belajar untuk membukanya…'}</small></div>`;
+  }).join('');
+  applyCosmetics();
+}
+
+$('#shopGrid').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-shop]'); if (!b) return;
+  b.disabled = true;
+  try {
+    if (b.dataset.shop === 'reset') { await Api.equipItem('theme', 'default'); state.user = await Api.equipItem('frame', 'default'); }
+    else {
+      const item = SHOP.find(s => s.id === b.dataset.shop);
+      if (!state.purchases.includes(item.id)) { await Api.buyItem(item.id); state.purchases = await Api.getPurchases(); toast(`${item.name} dibeli! 🛍️`); }
+      state.user = await Api.equipItem(item.slot, item.id);
+    }
+  } catch (err) { toast(err.message, 'error'); }
+  renderRewards();
+});
+
 /* ============================ Navigation ============================ */
 const VIEW_TITLES = {
   dashboard: ['Dashboard','Ringkasan aktivitas malam ini'],
@@ -737,6 +819,7 @@ const VIEW_TITLES = {
   fokus: ['Fokus & Misi','Belajar, selesaikan misi, jaga streak'],
   catatan: ['Catatan','Ringkasan materi per mata kuliah'],
   laporan: ['Laporan Mingguan','Hasil belajarmu minggu ini'],
+  hadiah: ['Hadiah','Koin, toko, dan achievement'],
   statistik: ['Statistik','Pantau progres perjuanganmu'],
   profile: ['Profile','Level, rank, dan pencapaianmu'],
 };
