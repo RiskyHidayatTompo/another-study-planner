@@ -499,3 +499,10 @@ body[data-frame="neon"] .profile-avatar{ border-radius:50%; box-shadow:0 0 0 3px
 #view-statistik .panel{ min-width:0; }
 .chart-box{ position:relative; width:100%; height:260px; margin-top:.6rem; }
 .chart-box canvas{ max-width:100%; }
+
+/* ---- Pengingat deadline ---- */
+.deadline-alert{ margin-bottom:1rem; }
+.deadline-alert.has-items{ border-color:#ff9f43; box-shadow:0 0 18px rgba(255,159,67,.2); }
+.deadline-alert.has-items .fa-bell{ color:#ff9f43; }
+.deadline-alert__head{ display:flex; align-items:center; justify-content:space-between; gap:.6rem; flex-wrap:wrap; }
+.is-late{ color:#ff4d6d; }
