@@ -56,6 +56,8 @@
       badges: profile.badges || [],
       avatar_url: profile.avatar_url || null,
       weekly_target: profile.weekly_target_minutes || 300,
+      theme: profile.active_theme || 'default',
+      frame: profile.active_frame || 'default',
       role: profile.role,
     };
   }
@@ -245,6 +247,13 @@
       await run(requireClient().from('profiles').update({ weekly_target_minutes: m }).eq('id', session.user.id));
       return m;
     },
+
+    /* ---------------- Reward Shop ---------------- */
+    async getPurchases() {
+      return (await run(requireClient().from('purchases').select('item_id'))).map(r => r.item_id);
+    },
+    async buyItem(item) { await run(requireClient().rpc('buy_item', { p_item: item })); return loadUser(); },
+    async equipItem(slot, item) { await run(requireClient().rpc('equip_item', { p_slot: slot, p_item: item })); return loadUser(); },
 
     /* ---------------- Foto profil (Supabase Storage) ---------------- */
     async uploadAvatar(file) {
