@@ -506,3 +506,11 @@ body[data-frame="neon"] .profile-avatar{ border-radius:50%; box-shadow:0 0 0 3px
 .deadline-alert.has-items .fa-bell{ color:#ff9f43; }
 .deadline-alert__head{ display:flex; align-items:center; justify-content:space-between; gap:.6rem; flex-wrap:wrap; }
 .is-late{ color:#ff4d6d; }
+
+/* ---- Keuangan ---- */
+.fin-in{ color:#3ddc97 !important; } .fin-out{ color:#ff6b81 !important; }
+.bud-row{ padding:.6rem 0; border-bottom:1px solid var(--hairline); }
+.bud-row__top{ display:flex; justify-content:space-between; align-items:center; gap:.6rem; }
+.bud-row .rep-input{ width:9rem; margin:0; }
+.quest__bar.bar-warn span{ background:#ff9f43; } .quest__bar.bar-over span{ background:#ff4d6d; }
+#view-keuangan .panel{ min-width:0; }
