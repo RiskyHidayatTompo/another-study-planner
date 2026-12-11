@@ -514,3 +514,9 @@ body[data-frame="neon"] .profile-avatar{ border-radius:50%; box-shadow:0 0 0 3px
 .bud-row .rep-input{ width:9rem; margin:0; }
 .quest__bar.bar-warn span{ background:#ff9f43; } .quest__bar.bar-over span{ background:#ff4d6d; }
 #view-keuangan .panel{ min-width:0; }
+
+/* ---- Sidebar: grup menu ---- */
+.nav-heading{ margin:.2rem 0 .4rem; padding:0 .5rem; font-size:.68rem; letter-spacing:.16em; text-transform:uppercase; color:var(--silver-dim); }
+.nav-heading--fin{ margin-top:1.2rem; padding-top:1rem; border-top:1px solid var(--hairline); color:#3ddc97; }
+.nav-item--fin i{ color:#3ddc97; }
+@media (max-width: 760px){ .nav-heading{ display:none; } }
