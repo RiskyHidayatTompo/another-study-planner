@@ -16,6 +16,7 @@ const state = {
   notes: [],
   purchases: [],
   fin: { tx: [], budgets: [] },
+  goals: [], rec: [], recurringDone: false, recToast: false,
 };
 
 /* ============================ Helpers ============================ */
@@ -122,7 +123,14 @@ async function loadAllData() {
   state.activity = await Api.getActivity();
   state.notes = await Api.getNotes();
   state.purchases = await Api.getPurchases();
+  if (!state.recurringDone) {             // buat transaksi terjadwal yang sudah jatuh tempo (sekali per sesi)
+    state.recurringDone = true;
+    try { const n = await Api.processRecurring(); if (n) setTimeout(() => toast(`🔁 ${n} transaksi terjadwal dibuat otomatis`), 800); }
+    catch (e) { console.error(e); }
+  }
   state.fin = await Api.getFinance();
+  state.goals = await Api.getGoals();
+  state.rec = await Api.getRecurring();
 }
 
 // Tiap bagian digambar terpisah: kalau satu gagal, bagian lain tetap tampil dan error-nya ditampilkan di layar.
@@ -131,7 +139,7 @@ function renderAll() {
     ['Top XP', renderTopXp], ['Dashboard', renderDashboard], ['Jadwal', renderWeekGrid], ['Tugas', renderTasks],
     ['Profile', renderProfile], ['Grafik', renderCharts], ['Fokus & Misi', renderFocusPage],
     ['Catatan', renderNotes], ['Laporan', renderReport], ['Hadiah', renderRewards],
-    ['Pengingat', renderReminders], ['Notifikasi', checkReminders], ['Keuangan', renderFinance],
+    ['Pengingat', renderReminders], ['Notifikasi', checkReminders], ['Keuangan', renderFinance], ['Tabungan', renderGoals], ['Transaksi Berulang', renderRecurring],
   ];
   const failed = [];
   steps.forEach(([label, fn]) => {
@@ -601,7 +609,7 @@ function timerReset() {
   $('#focusTime').textContent = fmtClock(timer.remaining);
   $('#focusStart').textContent = 'Mulai';
   $('#focusLabel').textContent = timer.mode === 'focus' ? 'Siap belajar' : 'Waktunya istirahat';
-  document.title = 'Smart Study Planner — MoonKnight';
+  document.title = 'Smart Study & Finance Planner — MoonKnight';
 }
 
 async function timerDone() {
@@ -888,7 +896,7 @@ setInterval(() => { if (state.user) { renderReminders(); checkReminders(); } }, 
 const rupiah = n => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n);
 const FIN_CATS = {
   income:  ['Uang bulanan', 'Beasiswa', 'Freelance', 'Hadiah / Lainnya'],
-  expense: ['Makanan & Minuman', 'Transportasi', 'Kebutuhan Kuliah', 'Hiburan', 'Internet & Pulsa', 'Kebutuhan Pribadi'],
+  expense: ['Makanan & Minuman', 'Transportasi', 'Kebutuhan Kuliah', 'Hiburan', 'Internet & Pulsa', 'Kebutuhan Pribadi', 'Kos & Tagihan'],
 };
 let finChart = null;
 
@@ -968,6 +976,66 @@ $('#budgetList').addEventListener('change', async (e) => {
   catch (err) { toast(err.message, 'error'); }
 });
 
+/* ============================ Saving Goals ============================ */
+function renderGoals() {
+  $('#goalList').innerHTML = state.goals.map(g => {
+    const pct = Math.min(100, Math.round(g.saved_amount / g.target_amount * 100)), left = Math.max(0, g.target_amount - g.saved_amount);
+    let hint = left === 0 ? '🎉 Target tercapai!' : '';
+    if (left && g.target_date) {
+      const d = Math.ceil((new Date(g.target_date + 'T00:00') - Date.now()) / 864e5);
+      hint = d < 0 ? `⚠️ Sudah lewat ${-d} hari dari target` : `${d} hari lagi · perlu ±${rupiah(Math.ceil(left / Math.max(1, d / 30)))}/bulan`;
+    }
+    return `<div class="bud-row"><div class="bud-row__top"><strong>${escapeHtml(g.name)}</strong>
+      <button type="button" class="icon-btn" data-goaldel="${g.id}" aria-label="Hapus"><i class="fa-solid fa-trash"></i></button></div>
+      <div class="quest__bar"><span style="width:${pct}%"></span></div>
+      <small class="muted">${rupiah(g.saved_amount)} / ${rupiah(g.target_amount)} (${pct}%)${g.target_date ? ' · target ' + g.target_date : ''}<br>${hint}</small>
+      ${left ? `<div class="bud-row__top"><input type="number" class="rep-input" min="1" step="any" placeholder="Setor Rp" data-goalin="${g.id}"><button type="button" class="btn btn--ghost" data-goaldep="${g.id}">+ Setor</button></div>` : ''}</div>`;
+  }).join('') || '<p class="muted">Belum ada target tabungan.</p>';
+}
+$('#goalForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try { await Api.addGoal({ name: $('#goalName').value.trim(), target: $('#goalTarget').value, saved: $('#goalSaved').value, date: $('#goalDate').value });
+    $('#goalForm').reset(); await loadAllData(); renderAll(); toast('Target tabungan dibuat 🎯'); }
+  catch (err) { toast(err.message, 'error'); }
+});
+$('#goalList').addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  try {
+    if (b.dataset.goaldel) { if (!confirm('Hapus target tabungan ini?')) return; await Api.deleteGoal(b.dataset.goaldel); }
+    else if (b.dataset.goaldep) { await Api.depositGoal(state.goals.find(g => g.id === Number(b.dataset.goaldep)), $(`[data-goalin="${b.dataset.goaldep}"]`).value); toast('Setoran tercatat 💰'); }
+    else return;
+    await loadAllData(); renderAll();
+  } catch (err) { toast(err.message, 'error'); }
+});
+
+/* ============================ Transaksi Berulang ============================ */
+function renderRecurring() {
+  if (!$('#recStart').value) $('#recStart').value = dayKey(new Date());
+  if (!$('#recCategory').options.length) $('#recCategory').innerHTML = FIN_CATS[$('#recType').value].map(c => `<option>${c}</option>`).join('');
+  const dueIn = t => Math.round((new Date(t.next_date + 'T00:00') - new Date().setHours(0, 0, 0, 0)) / 864e5);
+  const dueText = t => { const d = dueIn(t); return d <= 0 ? 'hari ini' : d === 1 ? 'besok' : `${d} hari lagi`; };
+  $('#recList').innerHTML = state.rec.map(t => `<li><span>${escapeHtml(t.note || t.category)}<br><small class="muted">${t.frequency === 'monthly' ? 'Bulanan' : 'Mingguan'} · berikutnya ${t.next_date} (${dueText(t)})</small></span>
+    <span><strong class="${t.type === 'income' ? 'fin-in' : 'fin-out'}">${t.type === 'income' ? '+' : '−'}${rupiah(t.amount)}</strong>
+    <button type="button" class="icon-btn" data-recdel="${t.id}" aria-label="Hentikan"><i class="fa-solid fa-trash"></i></button></span></li>`).join('')
+    || '<li class="muted">Belum ada jadwal.</li>';
+  if (!state.recToast && state.rec.length) {       // pengingat: jatuh tempo dalam 3 hari
+    state.recToast = true;
+    const soon = state.rec.filter(t => dueIn(t) <= 3);
+    if (soon.length) toast(`🔔 Segera jatuh tempo: ${soon.slice(0, 3).map(t => `${escapeHtml(t.note || t.category)} (${dueText(t)})`).join(', ')}`);
+  }
+}
+$('#recType').addEventListener('change', () => { $('#recCategory').innerHTML = FIN_CATS[$('#recType').value].map(c => `<option>${c}</option>`).join(''); });
+$('#recForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try { await Api.addRecurring({ type: $('#recType').value, category: $('#recCategory').value, amount: $('#recAmount').value, note: $('#recNote').value.trim(), method: $('#recMethod').value, frequency: $('#recFreq').value, next_date: $('#recStart').value });
+    $('#recAmount').value = ''; $('#recNote').value = ''; await loadAllData(); renderAll(); toast('Jadwal disimpan 🔁'); }
+  catch (err) { toast(err.message, 'error'); }
+});
+$('#recList').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-recdel]'); if (!b || !confirm('Hentikan transaksi berulang ini?')) return;
+  try { await Api.deleteRecurring(b.dataset.recdel); await loadAllData(); renderAll(); } catch (err) { toast(err.message, 'error'); }
+});
+
 /* ============================ Navigation ============================ */
 const VIEW_TITLES = {
   dashboard: ['Dashboard','Ringkasan aktivitas malam ini'],
@@ -979,6 +1047,8 @@ const VIEW_TITLES = {
   keuangan: ['Keuangan','Ringkasan kondisi keuanganmu'],
   transaksi: ['Transaksi','Catat pemasukan dan pengeluaran'],
   anggaran: ['Anggaran','Atur batas pengeluaran bulanan'],
+  tabungan: ['Tabungan','Wujudkan target tabunganmu'],
+  berulang: ['Transaksi Berulang','Tagihan dan pemasukan terjadwal'],
   hadiah: ['Hadiah','Koin, toko, dan achievement'],
   statistik: ['Statistik','Pantau progres perjuanganmu'],
   profile: ['Profile','Level, rank, dan pencapaianmu'],
