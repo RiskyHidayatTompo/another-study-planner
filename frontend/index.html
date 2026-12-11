@@ -92,6 +92,7 @@
       <button class="nav-item" data-view="tugas"><i class="fa-solid fa-list-check"></i><span>Tugas</span></button>
       <button class="nav-item" data-view="catatan"><i class="fa-solid fa-note-sticky"></i><span>Catatan</span></button>
       <button class="nav-item" data-view="laporan"><i class="fa-solid fa-file-lines"></i><span>Laporan Mingguan</span></button>
+      <button class="nav-item" data-view="keuangan"><i class="fa-solid fa-wallet"></i><span>Keuangan</span></button>
       <button class="nav-item" data-view="hadiah"><i class="fa-solid fa-trophy"></i><span>Hadiah</span></button>
       <button class="nav-item" data-view="statistik"><i class="fa-solid fa-chart-line"></i><span>Statistik</span></button>
     </nav>
@@ -281,6 +282,34 @@
           <label class="muted">Target (jam/minggu) <input type="number" id="weeklyTarget" min="0.5" max="100" step="0.5" class="rep-input"></label>
           <button type="button" class="btn btn--ghost" id="weeklyTargetSave">Simpan target</button>
         </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-keuangan">
+      <div class="rep-grid">
+        <div class="panel rep-tile"><small class="muted">Total saldo</small><strong id="finBalance">Rp0</strong></div>
+        <div class="panel rep-tile"><small class="muted">Pemasukan bulan ini</small><strong class="fin-in" id="finIncome">Rp0</strong></div>
+        <div class="panel rep-tile"><small class="muted">Pengeluaran bulan ini</small><strong class="fin-out" id="finExpense">Rp0</strong></div>
+        <div class="panel rep-tile"><small class="muted">Sisa anggaran bulan ini</small><strong id="finLeft">—</strong><small class="muted" id="finLeftD"></small></div>
+      </div>
+      <div class="grid-2">
+        <div class="panel"><h3 class="panel__title"><i class="fa-solid fa-chart-column"></i> Pemasukan vs Pengeluaran (6 bulan)</h3><div class="chart-box"><canvas id="finChart"></canvas></div></div>
+        <div class="panel">
+          <h3 class="panel__title"><i class="fa-solid fa-pen-to-square"></i> Catat Transaksi</h3>
+          <form id="txForm" class="note-form">
+            <select id="txType"><option value="expense">Pengeluaran</option><option value="income">Pemasukan</option></select>
+            <select id="txCategory"></select>
+            <input type="number" id="txAmount" placeholder="Nominal (Rp)" min="1" step="any" required>
+            <input type="date" id="txDate" required>
+            <select id="txMethod"><option>Tunai</option><option>Transfer Bank</option><option>E-Wallet</option><option>Kartu Debit</option><option>QRIS</option></select>
+            <input id="txNote" placeholder="Catatan (opsional)" maxlength="300">
+            <button type="submit" class="btn btn--primary">Simpan Transaksi</button>
+          </form>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="panel"><h3 class="panel__title"><i class="fa-solid fa-bullseye"></i> Budget Planner</h3><div id="budgetList"></div></div>
+        <div class="panel"><h3 class="panel__title"><i class="fa-solid fa-receipt"></i> Transaksi Terakhir</h3><ul class="history" id="txList"></ul></div>
       </div>
     </section>
 
