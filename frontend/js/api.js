@@ -251,6 +251,28 @@
       return m;
     },
 
+    /* ---------------- Keuangan ---------------- */
+    async getFinance() {
+      const c = requireClient();
+      const [tx, budgets] = await Promise.all([
+        run(c.from('transactions').select('*').order('tx_date', { ascending: false }).order('id', { ascending: false })),
+        run(c.from('budgets').select('*')),
+      ]);
+      return { tx, budgets };
+    },
+    async addTransaction(t) {
+      const amount = Math.round(Number(t.amount));
+      if (!(amount > 0)) throw new Error('Nominal harus lebih dari 0.');
+      await run(requireClient().from('transactions').insert({ type: t.type, category: t.category, amount, note: t.note || null, method: t.method || null, tx_date: t.tx_date }));
+    },
+    async deleteTransaction(id) { await run(requireClient().from('transactions').delete().eq('id', id)); },
+    async saveBudget(category, amount, existing) {
+      const c = requireClient(), n = Math.round(Number(amount) || 0);
+      if (!n) { if (existing) await run(c.from('budgets').delete().eq('id', existing.id)); }
+      else if (existing) await run(c.from('budgets').update({ amount: n }).eq('id', existing.id));
+      else await run(c.from('budgets').insert({ category, amount: n }));
+    },
+
     /* ---------------- Reward Shop ---------------- */
     async getPurchases() {
       return (await run(requireClient().from('purchases').select('item_id'))).map(r => r.item_id);
