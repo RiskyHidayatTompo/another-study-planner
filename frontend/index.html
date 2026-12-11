@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Smart Study Planner — MoonKnight Edition</title>
+<title>Smart Study &amp; Finance Planner — MoonKnight Edition</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -31,7 +31,7 @@
         <path d="M60 14 A46 46 0 1 0 60 106 A34 34 0 1 1 60 14 Z" class="emblem-moon"/>
       </svg>
     </div>
-    <p class="eyebrow">Study Planner · Malam Purnama Produktivitas</p>
+    <p class="eyebrow">Study &amp; Finance Planner · Malam Purnama Produktivitas</p>
     <h1 class="auth-title">MOONKNIGHT<span>EDITION</span></h1>
 
     <div class="auth-tabs">
@@ -80,7 +80,7 @@
       <svg viewBox="0 0 40 40" class="brand-mark"><defs><mask id="brandCut"><rect width="40" height="40" fill="#fff"/><circle cx="25" cy="16.2" r="9.4" fill="#000"/></mask></defs><circle cx="20" cy="20" r="17" class="brand-ring"/><circle cx="18.1" cy="21.2" r="10.6" class="brand-moon" mask="url(#brandCut)"/><circle cx="28.1" cy="11.9" r="1.4" fill="#fff"/></svg>
       <div>
         <p class="brand-title">MoonKnight</p>
-        <p class="brand-sub">Study Planner</p>
+        <p class="brand-sub">Study &amp; Finance Planner</p>
       </div>
     </div>
 
@@ -99,6 +99,8 @@
       <button class="nav-item nav-item--fin" data-view="keuangan"><i class="fa-solid fa-wallet"></i><span>Ringkasan</span></button>
       <button class="nav-item nav-item--fin" data-view="transaksi"><i class="fa-solid fa-money-bill-transfer"></i><span>Transaksi</span></button>
       <button class="nav-item nav-item--fin" data-view="anggaran"><i class="fa-solid fa-piggy-bank"></i><span>Anggaran</span></button>
+      <button class="nav-item nav-item--fin" data-view="tabungan"><i class="fa-solid fa-sack-dollar"></i><span>Tabungan</span></button>
+      <button class="nav-item nav-item--fin" data-view="berulang"><i class="fa-solid fa-repeat"></i><span>Transaksi Berulang</span></button>
     </nav>
 
     <button type="button" id="audioFab" class="btn btn--ghost btn--block audio-toggle" aria-controls="audioDock" aria-expanded="false">
@@ -322,6 +324,43 @@
 
     <section class="view" id="view-anggaran">
       <div class="panel"><h3 class="panel__title"><i class="fa-solid fa-bullseye"></i> Budget Planner <small class="muted">· batas pengeluaran per bulan</small></h3><div id="budgetList"></div></div>
+    </section>
+
+    <section class="view" id="view-tabungan">
+      <div class="grid-2">
+        <div class="panel">
+          <h3 class="panel__title"><i class="fa-solid fa-sack-dollar"></i> Target Tabungan Baru</h3>
+          <form id="goalForm" class="note-form">
+            <input id="goalName" placeholder="Nama target (mis. Membeli laptop)" required maxlength="80" list="goalIdeas">
+            <datalist id="goalIdeas"><option value="Membeli laptop"><option value="Membeli HP"><option value="Dana darurat"><option value="Tabungan liburan"><option value="Membeli buku kuliah"></datalist>
+            <input type="number" id="goalTarget" placeholder="Target nominal (Rp)" min="1" step="any" required>
+            <input type="number" id="goalSaved" placeholder="Sudah terkumpul (Rp, opsional)" min="0" step="any">
+            <label class="muted">Target tanggal <input type="date" id="goalDate"></label>
+            <button type="submit" class="btn btn--primary">Buat Target</button>
+          </form>
+        </div>
+        <div class="panel"><h3 class="panel__title"><i class="fa-solid fa-flag-checkered"></i> Target Tabunganmu</h3><div id="goalList"></div></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-berulang">
+      <div class="grid-2">
+        <div class="panel">
+          <h3 class="panel__title"><i class="fa-solid fa-repeat"></i> Transaksi Berulang Baru</h3>
+          <form id="recForm" class="note-form">
+            <input id="recNote" placeholder="Nama (mis. Biaya kos, Spotify, Uang bulanan)" required maxlength="100">
+            <select id="recType"><option value="expense">Pengeluaran</option><option value="income">Pemasukan</option></select>
+            <select id="recCategory"></select>
+            <input type="number" id="recAmount" placeholder="Nominal (Rp)" min="1" step="any" required>
+            <select id="recFreq"><option value="monthly">Setiap bulan</option><option value="weekly">Setiap minggu</option></select>
+            <label class="muted">Jatuh tempo berikutnya <input type="date" id="recStart" required></label>
+            <select id="recMethod"><option>Transfer Bank</option><option>E-Wallet</option><option>Tunai</option><option>Kartu Debit</option><option>QRIS</option></select>
+            <button type="submit" class="btn btn--primary">Simpan Jadwal</button>
+          </form>
+        </div>
+        <div class="panel"><h3 class="panel__title"><i class="fa-solid fa-calendar-check"></i> Jadwal Aktif</h3>
+          <p class="muted">Saat jatuh tempo, transaksi dibuat otomatis begitu kamu membuka aplikasi.</p><ul class="history" id="recList"></ul></div>
+      </div>
     </section>
 
     <section class="view" id="view-hadiah">
