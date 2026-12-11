@@ -985,30 +985,44 @@ function renderGoals() {
       const d = Math.ceil((new Date(g.target_date + 'T00:00') - Date.now()) / 864e5);
       hint = d < 0 ? `⚠️ Sudah lewat ${-d} hari dari target` : `${d} hari lagi · perlu ±${rupiah(Math.ceil(left / Math.max(1, d / 30)))}/bulan`;
     }
-    return `<div class="bud-row"><div class="bud-row__top"><strong>${escapeHtml(g.name)}</strong>
+    return `<div class="bud-row">${g.image_url ? `<img class="goal-img" src="${escapeHtml(g.image_url)}" alt="">` : ''}<div class="bud-row__top"><strong>${escapeHtml(g.name)}</strong>
       <button type="button" class="icon-btn" data-goaldel="${g.id}" aria-label="Hapus"><i class="fa-solid fa-trash"></i></button></div>
       <div class="quest__bar"><span style="width:${pct}%"></span></div>
       <small class="muted">${rupiah(g.saved_amount)} / ${rupiah(g.target_amount)} (${pct}%)${g.target_date ? ' · target ' + g.target_date : ''}<br>${hint}</small>
-      ${left ? `<div class="bud-row__top"><input type="number" class="rep-input" min="1" step="any" placeholder="Setor Rp" data-goalin="${g.id}"><button type="button" class="btn btn--ghost" data-goaldep="${g.id}">+ Setor</button></div>` : ''}</div>`;
+      ${left ? `<div class="bud-row__top"><input type="number" class="rep-input" min="1" step="any" placeholder="Setor Rp" data-goalin="${g.id}"><button type="button" class="btn btn--ghost" data-goaldep="${g.id}">+ Setor</button></div>` : ''}<button type="button" class="btn btn--ghost goal-imgbtn" data-goalimg="${g.id}">🖼️ ${g.image_url ? 'Ganti' : 'Tambah'} gambar</button></div>`;
   }).join('') || '<p class="muted">Belum ada target tabungan.</p>';
 }
 $('#goalForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  try { await Api.addGoal({ name: $('#goalName').value.trim(), target: $('#goalTarget').value, saved: $('#goalSaved').value, date: $('#goalDate').value });
+  try { await Api.addGoal({ name: $('#goalName').value.trim(), target: $('#goalTarget').value, saved: $('#goalSaved').value, date: $('#goalDate').value, image: $('#goalImage').files[0] });
     $('#goalForm').reset(); await loadAllData(); renderAll(); toast('Target tabungan dibuat 🎯'); }
   catch (err) { toast(err.message, 'error'); }
 });
 $('#goalList').addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
   try {
-    if (b.dataset.goaldel) { if (!confirm('Hapus target tabungan ini?')) return; await Api.deleteGoal(b.dataset.goaldel); }
+    if (b.dataset.goaldel) { if (!confirm('Hapus target tabungan ini?')) return; await Api.deleteGoal(state.goals.find(g => g.id === Number(b.dataset.goaldel))); }
     else if (b.dataset.goaldep) { await Api.depositGoal(state.goals.find(g => g.id === Number(b.dataset.goaldep)), $(`[data-goalin="${b.dataset.goaldep}"]`).value); toast('Setoran tercatat 💰'); }
     else return;
     await loadAllData(); renderAll();
   } catch (err) { toast(err.message, 'error'); }
 });
 
+let goalImgId = null;
+$('#goalList').addEventListener('click', (e) => { const b = e.target.closest('[data-goalimg]'); if (!b) return; goalImgId = Number(b.dataset.goalimg); $('#goalImgInput').click(); });
+$('#goalImgInput').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { await Api.setGoalImage(state.goals.find(g => g.id === goalImgId), f); await loadAllData(); renderAll(); toast('Gambar diperbarui 🖼️'); }
+  catch (err) { toast(err.message, 'error'); }
+});
+
 /* ============================ Transaksi Berulang ============================ */
+let editingRec = null;
+function resetRecForm() {
+  editingRec = null; $('#recForm').reset(); $('#recStart').value = dayKey(new Date());
+  $('#recCategory').innerHTML = FIN_CATS.expense.map(c => `<option>${c}</option>`).join('');
+  $('#recFormTitle').textContent = 'Transaksi Berulang Baru'; $('#recSave').textContent = 'Simpan Jadwal'; $('#recCancel').classList.add('is-hidden');
+}
 function renderRecurring() {
   if (!$('#recStart').value) $('#recStart').value = dayKey(new Date());
   if (!$('#recCategory').options.length) $('#recCategory').innerHTML = FIN_CATS[$('#recType').value].map(c => `<option>${c}</option>`).join('');
@@ -1016,6 +1030,7 @@ function renderRecurring() {
   const dueText = t => { const d = dueIn(t); return d <= 0 ? 'hari ini' : d === 1 ? 'besok' : `${d} hari lagi`; };
   $('#recList').innerHTML = state.rec.map(t => `<li><span>${escapeHtml(t.note || t.category)}<br><small class="muted">${t.frequency === 'monthly' ? 'Bulanan' : 'Mingguan'} · berikutnya ${t.next_date} (${dueText(t)})</small></span>
     <span><strong class="${t.type === 'income' ? 'fin-in' : 'fin-out'}">${t.type === 'income' ? '+' : '−'}${rupiah(t.amount)}</strong>
+    <button type="button" class="icon-btn" data-recedit="${t.id}" aria-label="Edit"><i class="fa-solid fa-pen"></i></button>
     <button type="button" class="icon-btn" data-recdel="${t.id}" aria-label="Hentikan"><i class="fa-solid fa-trash"></i></button></span></li>`).join('')
     || '<li class="muted">Belum ada jadwal.</li>';
   if (!state.recToast && state.rec.length) {       // pengingat: jatuh tempo dalam 3 hari
@@ -1027,9 +1042,21 @@ function renderRecurring() {
 $('#recType').addEventListener('change', () => { $('#recCategory').innerHTML = FIN_CATS[$('#recType').value].map(c => `<option>${c}</option>`).join(''); });
 $('#recForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  try { await Api.addRecurring({ type: $('#recType').value, category: $('#recCategory').value, amount: $('#recAmount').value, note: $('#recNote').value.trim(), method: $('#recMethod').value, frequency: $('#recFreq').value, next_date: $('#recStart').value });
-    $('#recAmount').value = ''; $('#recNote').value = ''; await loadAllData(); renderAll(); toast('Jadwal disimpan 🔁'); }
+  try { const rec = { type: $('#recType').value, category: $('#recCategory').value, amount: $('#recAmount').value, note: $('#recNote').value.trim(), method: $('#recMethod').value, frequency: $('#recFreq').value, next_date: $('#recStart').value };
+    if (editingRec) await Api.updateRecurring(editingRec.id, rec); else await Api.addRecurring(rec);
+    const wasEdit = !!editingRec; resetRecForm(); await loadAllData(); renderAll(); toast(wasEdit ? 'Jadwal diperbarui ✏️' : 'Jadwal disimpan 🔁'); }
   catch (err) { toast(err.message, 'error'); }
+});
+$('#recCancel').addEventListener('click', resetRecForm);
+$('#recList').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-recedit]'); if (!b) return;
+  const t = state.rec.find(x => x.id === Number(b.dataset.recedit)); if (!t) return;
+  editingRec = t; $('#recType').value = t.type;
+  $('#recCategory').innerHTML = FIN_CATS[t.type].map(c => `<option>${c}</option>`).join(''); $('#recCategory').value = t.category;
+  $('#recNote').value = t.note || ''; $('#recAmount').value = t.amount; $('#recFreq').value = t.frequency;
+  $('#recStart').value = t.next_date; $('#recMethod').value = t.method || 'Transfer Bank';
+  $('#recFormTitle').textContent = 'Edit Transaksi Berulang'; $('#recSave').textContent = 'Simpan Perubahan'; $('#recCancel').classList.remove('is-hidden');
+  $('#recForm').scrollIntoView({ behavior: 'smooth' });
 });
 $('#recList').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-recdel]'); if (!b || !confirm('Hentikan transaksi berulang ini?')) return;
