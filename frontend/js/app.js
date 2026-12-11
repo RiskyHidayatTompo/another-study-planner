@@ -139,7 +139,7 @@ function renderAll() {
     ['Top XP', renderTopXp], ['Dashboard', renderDashboard], ['Jadwal', renderWeekGrid], ['Tugas', renderTasks],
     ['Profile', renderProfile], ['Grafik', renderCharts], ['Fokus & Misi', renderFocusPage],
     ['Catatan', renderNotes], ['Laporan', renderReport], ['Hadiah', renderRewards],
-    ['Pengingat', renderReminders], ['Notifikasi', checkReminders], ['Keuangan', renderFinance], ['Tabungan', renderGoals], ['Transaksi Berulang', renderRecurring],
+    ['Pengingat', renderReminders], ['Notifikasi', checkReminders], ['Keuangan', renderFinance], ['Tabungan', renderGoals], ['Transaksi Berulang', renderRecurring], ['Ringkasan', renderSummary],
   ];
   const failed = [];
   steps.forEach(([label, fn]) => {
@@ -1062,6 +1062,34 @@ $('#recList').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-recdel]'); if (!b || !confirm('Hentikan transaksi berulang ini?')) return;
   try { await Api.deleteRecurring(b.dataset.recdel); await loadAllData(); renderAll(); } catch (err) { toast(err.message, 'error'); }
 });
+
+/* ============================ Ringkasan: anggaran, tabungan, transaksi berulang (hanya tampil) ============================ */
+function renderSummary() {
+  const spent = spentByCategory(dayKey(new Date()).slice(0, 7));
+  $('#sumBudget').innerHTML = state.fin.budgets.map(b => {
+    const used = spent[b.category] || 0, pct = Math.round(used / b.amount * 100);
+    const cls = pct >= 100 ? 'bar-over' : pct >= 80 ? 'bar-warn' : '', msg = pct >= 100 ? '🚨 Melebihi batas' : pct >= 80 ? '⚠️ Mendekati batas' : '';
+    return `<div class="bud-row"><div class="bud-row__top"><strong>${escapeHtml(b.category)}</strong><small class="muted">${pct}%</small></div>
+      <div class="quest__bar ${cls}"><span style="width:${Math.min(pct, 100)}%"></span></div><small class="muted">${rupiah(used)} / ${rupiah(b.amount)} ${msg}</small></div>`;
+  }).join('') || '<p class="muted">Belum ada anggaran. Atur di menu Anggaran.</p>';
+
+  $('#sumGoals').innerHTML = state.goals.map(g => {
+    const pct = Math.min(100, Math.round(g.saved_amount / g.target_amount * 100));
+    return `<div class="bud-row sum-goal">${g.image_url ? `<img class="goal-thumb" src="${escapeHtml(g.image_url)}" alt="">` : ''}
+      <div class="sum-goal__body"><div class="bud-row__top"><strong>${escapeHtml(g.name)}</strong><small class="muted">${pct}%</small></div>
+      <div class="quest__bar"><span style="width:${pct}%"></span></div>
+      <small class="muted">${rupiah(g.saved_amount)} / ${rupiah(g.target_amount)}${g.target_date ? ' · target ' + g.target_date : ''}</small></div></div>`;
+  }).join('') || '<p class="muted">Belum ada target tabungan.</p>';
+
+  const today = new Date().setHours(0, 0, 0, 0);
+  $('#sumRec').innerHTML = state.rec.slice(0, 6).map(t => {
+    const d = Math.round((new Date(t.next_date + 'T00:00') - today) / 864e5);
+    return `<li><span>${escapeHtml(t.note || t.category)}<br><small class="muted">${t.frequency === 'monthly' ? 'Bulanan' : 'Mingguan'} · ${t.next_date} (${d <= 0 ? 'hari ini' : d === 1 ? 'besok' : d + ' hari lagi'})</small></span>
+      <strong class="${t.type === 'income' ? 'fin-in' : 'fin-out'}">${t.type === 'income' ? '+' : '−'}${rupiah(t.amount)}</strong></li>`;
+  }).join('') || '<li class="muted">Belum ada jadwal berulang.</li>';
+}
+// Tombol "Kelola →" membuka menu terkait (tambah/edit tetap di menu masing-masing)
+$all('[data-goto]').forEach(b => b.addEventListener('click', () => document.querySelector(`.nav-item[data-view="${b.dataset.goto}"]`).click()));
 
 /* ============================ Navigation ============================ */
 const VIEW_TITLES = {
