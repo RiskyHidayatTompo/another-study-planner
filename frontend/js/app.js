@@ -930,6 +930,8 @@ function renderFinance() {
     <button type="button" class="icon-btn" data-txdel="${t.id}" aria-label="Hapus"><i class="fa-solid fa-trash"></i></button></span></li>`).join('')
     || '<li class="muted">Belum ada transaksi.</li>';
 
+  $('#txRecent').innerHTML = tx.slice(0, 6).map(t => `<li><span>${escapeHtml(t.category)}<br><small class="muted">${t.tx_date} · ${escapeHtml(t.method || '-')}</small></span><strong class="${t.type === 'income' ? 'fin-in' : 'fin-out'}">${t.type === 'income' ? '+' : '−'}${rupiah(t.amount)}</strong></li>`).join('') || '<li class="muted">Belum ada transaksi.</li>';
+
   if (window.Chart) {
     const months = [...Array(6)].map((_, i) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - (5 - i)); return dayKey(d).slice(0, 7); });
     if (finChart) finChart.destroy();
@@ -974,7 +976,9 @@ const VIEW_TITLES = {
   fokus: ['Fokus & Misi','Belajar, selesaikan misi, jaga streak'],
   catatan: ['Catatan','Ringkasan materi per mata kuliah'],
   laporan: ['Laporan Mingguan','Hasil belajarmu minggu ini'],
-  keuangan: ['Keuangan','Catat transaksi dan jaga anggaran'],
+  keuangan: ['Keuangan','Ringkasan kondisi keuanganmu'],
+  transaksi: ['Transaksi','Catat pemasukan dan pengeluaran'],
+  anggaran: ['Anggaran','Atur batas pengeluaran bulanan'],
   hadiah: ['Hadiah','Koin, toko, dan achievement'],
   statistik: ['Statistik','Pantau progres perjuanganmu'],
   profile: ['Profile','Level, rank, dan pencapaianmu'],
