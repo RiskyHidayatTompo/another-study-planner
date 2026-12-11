@@ -273,6 +273,28 @@
       else await run(c.from('budgets').insert({ category, amount: n }));
     },
 
+    /* ---------------- Tabungan & Transaksi Berulang ---------------- */
+    async getGoals() { return run(requireClient().from('savings_goals').select('*').order('created_at', { ascending: false })); },
+    async addGoal(g) {
+      const target = Math.round(Number(g.target)), saved = Math.round(Number(g.saved) || 0);
+      if (!g.name || !(target > 0)) throw new Error('Nama dan target nominal wajib diisi.');
+      await run(requireClient().from('savings_goals').insert({ name: g.name, target_amount: target, saved_amount: saved, target_date: g.date || null }));
+    },
+    async depositGoal(goal, amount) {
+      const n = Math.round(Number(amount));
+      if (!(n > 0)) throw new Error('Nominal setoran harus lebih dari 0.');
+      await run(requireClient().from('savings_goals').update({ saved_amount: Number(goal.saved_amount) + n }).eq('id', goal.id));
+    },
+    async deleteGoal(id) { await run(requireClient().from('savings_goals').delete().eq('id', id)); },
+    async getRecurring() { return run(requireClient().from('recurring_transactions').select('*').order('next_date')); },
+    async addRecurring(r) {
+      const amount = Math.round(Number(r.amount));
+      if (!(amount > 0) || !r.next_date) throw new Error('Nominal dan tanggal wajib diisi.');
+      await run(requireClient().from('recurring_transactions').insert({ type: r.type, category: r.category, amount, note: r.note || null, method: r.method || null, frequency: r.frequency, next_date: r.next_date }));
+    },
+    async deleteRecurring(id) { await run(requireClient().from('recurring_transactions').delete().eq('id', id)); },
+    async processRecurring() { return Number(await run(requireClient().rpc('process_recurring'))) || 0; },
+
     /* ---------------- Reward Shop ---------------- */
     async getPurchases() {
       return (await run(requireClient().from('purchases').select('item_id'))).map(r => r.item_id);
