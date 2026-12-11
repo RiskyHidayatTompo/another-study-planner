@@ -15,6 +15,7 @@ const state = {
   activity: { sessions: [], progress: [], claims: [] },
   notes: [],
   purchases: [],
+  fin: { tx: [], budgets: [] },
 };
 
 /* ============================ Helpers ============================ */
@@ -121,6 +122,7 @@ async function loadAllData() {
   state.activity = await Api.getActivity();
   state.notes = await Api.getNotes();
   state.purchases = await Api.getPurchases();
+  state.fin = await Api.getFinance();
 }
 
 // Tiap bagian digambar terpisah: kalau satu gagal, bagian lain tetap tampil dan error-nya ditampilkan di layar.
@@ -129,7 +131,7 @@ function renderAll() {
     ['Top XP', renderTopXp], ['Dashboard', renderDashboard], ['Jadwal', renderWeekGrid], ['Tugas', renderTasks],
     ['Profile', renderProfile], ['Grafik', renderCharts], ['Fokus & Misi', renderFocusPage],
     ['Catatan', renderNotes], ['Laporan', renderReport], ['Hadiah', renderRewards],
-    ['Pengingat', renderReminders], ['Notifikasi', checkReminders],
+    ['Pengingat', renderReminders], ['Notifikasi', checkReminders], ['Keuangan', renderFinance],
   ];
   const failed = [];
   steps.forEach(([label, fn]) => {
@@ -882,6 +884,88 @@ $('#notifBtn').addEventListener('click', async () => {
 });
 setInterval(() => { if (state.user) { renderReminders(); checkReminders(); } }, 60000);
 
+/* ============================ Keuangan ============================ */
+const rupiah = n => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n);
+const FIN_CATS = {
+  income:  ['Uang bulanan', 'Beasiswa', 'Freelance', 'Hadiah / Lainnya'],
+  expense: ['Makanan & Minuman', 'Transportasi', 'Kebutuhan Kuliah', 'Hiburan', 'Internet & Pulsa', 'Kebutuhan Pribadi'],
+};
+let finChart = null;
+
+function fillTxCategories() {
+  $('#txCategory').innerHTML = FIN_CATS[$('#txType').value].map(c => `<option>${c}</option>`).join('');
+}
+function spentByCategory(month) {
+  const m = {};
+  state.fin.tx.filter(t => t.type === 'expense' && t.tx_date.slice(0, 7) === month).forEach(t => { m[t.category] = (m[t.category] || 0) + Number(t.amount); });
+  return m;
+}
+
+function renderFinance() {
+  const { tx, budgets } = state.fin, month = dayKey(new Date()).slice(0, 7);
+  if (!$('#txDate').value) $('#txDate').value = dayKey(new Date());
+  if (!$('#txCategory').options.length) fillTxCategories();
+  const sum = (type, mm) => tx.filter(t => t.type === type && (!mm || t.tx_date.slice(0, 7) === mm)).reduce((n, t) => n + Number(t.amount), 0);
+  $('#finBalance').textContent = rupiah(sum('income') - sum('expense'));
+  $('#finIncome').textContent = rupiah(sum('income', month));
+  $('#finExpense').textContent = rupiah(sum('expense', month));
+
+  const spent = spentByCategory(month), totalLimit = budgets.reduce((n, b) => n + Number(b.amount), 0);
+  const spentBudgeted = budgets.reduce((n, b) => n + (spent[b.category] || 0), 0);
+  $('#finLeft').textContent = budgets.length ? rupiah(totalLimit - spentBudgeted) : '—';
+  $('#finLeftD').textContent = budgets.length ? `dari anggaran ${rupiah(totalLimit)}` : 'Atur anggaran di Budget Planner';
+
+  $('#budgetList').innerHTML = FIN_CATS.expense.map(cat => {
+    const b = budgets.find(x => x.category === cat), used = spent[cat] || 0, pct = b ? Math.round(used / b.amount * 100) : 0;
+    const cls = pct >= 100 ? 'bar-over' : pct >= 80 ? 'bar-warn' : '';
+    const msg = !b ? '' : pct >= 100 ? '🚨 Melebihi batas!' : pct >= 80 ? '⚠️ Mendekati batas' : '';
+    return `<div class="bud-row"><div class="bud-row__top"><strong>${cat}</strong>
+      <input type="number" class="rep-input" min="0" step="any" placeholder="Batas Rp" value="${b ? b.amount : ''}" data-budget="${cat}"></div>
+      <div class="quest__bar ${cls}"><span style="width:${Math.min(pct, 100)}%"></span></div>
+      <small class="muted">${rupiah(used)}${b ? ` / ${rupiah(b.amount)} (${pct}%)` : ' · belum ada batas'} ${msg}</small></div>`;
+  }).join('');
+
+  $('#txList').innerHTML = tx.slice(0, 10).map(t => `<li><span>${escapeHtml(t.category)}<br><small class="muted">${t.tx_date} · ${escapeHtml(t.method || '-')}${t.note ? ' · ' + escapeHtml(t.note) : ''}</small></span>
+    <span><strong class="${t.type === 'income' ? 'fin-in' : 'fin-out'}">${t.type === 'income' ? '+' : '−'}${rupiah(t.amount)}</strong>
+    <button type="button" class="icon-btn" data-txdel="${t.id}" aria-label="Hapus"><i class="fa-solid fa-trash"></i></button></span></li>`).join('')
+    || '<li class="muted">Belum ada transaksi.</li>';
+
+  if (window.Chart) {
+    const months = [...Array(6)].map((_, i) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - (5 - i)); return dayKey(d).slice(0, 7); });
+    if (finChart) finChart.destroy();
+    finChart = new Chart($('#finChart'), { type: 'bar', data: { labels: months,
+      datasets: [{ label: 'Pemasukan', data: months.map(m => sum('income', m)), backgroundColor: '#3ddc97' },
+                 { label: 'Pengeluaran', data: months.map(m => sum('expense', m)), backgroundColor: '#ff6b81' }] },
+      options: { plugins: { legend: { labels: { color: '#cfd8ea' } } }, scales: { x: { ticks: { color: '#9fb0cc' } }, y: { ticks: { color: '#9fb0cc' }, beginAtZero: true } } } });
+  }
+}
+
+$('#txType').addEventListener('change', fillTxCategories);
+$('#txForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const t = { type: $('#txType').value, category: $('#txCategory').value, amount: $('#txAmount').value, tx_date: $('#txDate').value, method: $('#txMethod').value, note: $('#txNote').value.trim() };
+  try {
+    await Api.addTransaction(t);
+    $('#txAmount').value = ''; $('#txNote').value = '';
+    await loadAllData(); renderAll(); toast('Transaksi disimpan 💸');
+    const b = state.fin.budgets.find(x => x.category === t.category);
+    if (t.type === 'expense' && b) {
+      const pct = Math.round((spentByCategory(dayKey(new Date()).slice(0, 7))[t.category] || 0) / b.amount * 100);
+      if (pct >= 100) toast(`🚨 Anggaran ${escapeHtml(t.category)} sudah melebihi batas (${pct}%)!`, 'error');
+      else if (pct >= 80) toast(`⚠️ Anggaran ${escapeHtml(t.category)} sudah ${pct}% terpakai`, 'error');
+    }
+  } catch (err) { toast(err.message, 'error'); }
+});
+$('#txList').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-txdel]'); if (!b || !confirm('Hapus transaksi ini?')) return;
+  try { await Api.deleteTransaction(b.dataset.txdel); await loadAllData(); renderAll(); } catch (err) { toast(err.message, 'error'); }
+});
+$('#budgetList').addEventListener('change', async (e) => {
+  const inp = e.target.closest('[data-budget]'); if (!inp) return;
+  try { await Api.saveBudget(inp.dataset.budget, inp.value, state.fin.budgets.find(x => x.category === inp.dataset.budget)); await loadAllData(); renderAll(); toast('Anggaran disimpan 🎯'); }
+  catch (err) { toast(err.message, 'error'); }
+});
+
 /* ============================ Navigation ============================ */
 const VIEW_TITLES = {
   dashboard: ['Dashboard','Ringkasan aktivitas malam ini'],
@@ -890,6 +974,7 @@ const VIEW_TITLES = {
   fokus: ['Fokus & Misi','Belajar, selesaikan misi, jaga streak'],
   catatan: ['Catatan','Ringkasan materi per mata kuliah'],
   laporan: ['Laporan Mingguan','Hasil belajarmu minggu ini'],
+  keuangan: ['Keuangan','Catat transaksi dan jaga anggaran'],
   hadiah: ['Hadiah','Koin, toko, dan achievement'],
   statistik: ['Statistik','Pantau progres perjuanganmu'],
   profile: ['Profile','Level, rank, dan pencapaianmu'],
