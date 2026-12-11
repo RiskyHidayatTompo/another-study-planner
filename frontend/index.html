@@ -336,17 +336,18 @@
             <input type="number" id="goalTarget" placeholder="Target nominal (Rp)" min="1" step="any" required>
             <input type="number" id="goalSaved" placeholder="Sudah terkumpul (Rp, opsional)" min="0" step="any">
             <label class="muted">Target tanggal <input type="date" id="goalDate"></label>
+            <label class="muted">Gambar penyemangat (opsional, maks. 3 MB) <input type="file" id="goalImage" accept="image/jpeg,image/png,image/webp"></label>
             <button type="submit" class="btn btn--primary">Buat Target</button>
           </form>
         </div>
-        <div class="panel"><h3 class="panel__title"><i class="fa-solid fa-flag-checkered"></i> Target Tabunganmu</h3><div id="goalList"></div></div>
+        <div class="panel"><h3 class="panel__title"><i class="fa-solid fa-flag-checkered"></i> Target Tabunganmu</h3><div id="goalList"></div><input type="file" id="goalImgInput" accept="image/jpeg,image/png,image/webp" hidden></div>
       </div>
     </section>
 
     <section class="view" id="view-berulang">
       <div class="grid-2">
         <div class="panel">
-          <h3 class="panel__title"><i class="fa-solid fa-repeat"></i> Transaksi Berulang Baru</h3>
+          <h3 class="panel__title"><i class="fa-solid fa-repeat"></i> <span id="recFormTitle">Transaksi Berulang Baru</span></h3>
           <form id="recForm" class="note-form">
             <input id="recNote" placeholder="Nama (mis. Biaya kos, Spotify, Uang bulanan)" required maxlength="100">
             <select id="recType"><option value="expense">Pengeluaran</option><option value="income">Pemasukan</option></select>
@@ -355,7 +356,7 @@
             <select id="recFreq"><option value="monthly">Setiap bulan</option><option value="weekly">Setiap minggu</option></select>
             <label class="muted">Jatuh tempo berikutnya <input type="date" id="recStart" required></label>
             <select id="recMethod"><option>Transfer Bank</option><option>E-Wallet</option><option>Tunai</option><option>Kartu Debit</option><option>QRIS</option></select>
-            <button type="submit" class="btn btn--primary">Simpan Jadwal</button>
+            <div class="focus-actions"><button type="submit" class="btn btn--primary" id="recSave">Simpan Jadwal</button><button type="button" class="btn btn--ghost is-hidden" id="recCancel">Batal</button></div>
           </form>
         </div>
         <div class="panel"><h3 class="panel__title"><i class="fa-solid fa-calendar-check"></i> Jadwal Aktif</h3>
