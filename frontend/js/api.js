@@ -275,22 +275,46 @@
 
     /* ---------------- Tabungan & Transaksi Berulang ---------------- */
     async getGoals() { return run(requireClient().from('savings_goals').select('*').order('created_at', { ascending: false })); },
+    async uploadGoalImage(file) {
+      const c = requireClient(), ext = AVATAR_TYPES[file.type];
+      if (!ext) throw new Error('Gambar harus JPG, PNG, atau WebP.');
+      if (file.size > 3 * 1024 * 1024) throw new Error('Ukuran gambar maksimal 3 MB.');
+      const { data: { session } } = await c.auth.getSession();
+      const path = `${session.user.id}/goal-${Date.now()}.${ext}`;
+      await run(c.storage.from('goal-images').upload(path, file, { contentType: file.type, cacheControl: '3600' }));
+      return c.storage.from('goal-images').getPublicUrl(path).data.publicUrl;
+    },
+    _removeGoalImage(url) {
+      const i = url ? url.indexOf('/goal-images/') : -1;
+      if (i !== -1) requireClient().storage.from('goal-images').remove([decodeURIComponent(url.slice(i + 13))]).catch(() => {});
+    },
     async addGoal(g) {
       const target = Math.round(Number(g.target)), saved = Math.round(Number(g.saved) || 0);
       if (!g.name || !(target > 0)) throw new Error('Nama dan target nominal wajib diisi.');
-      await run(requireClient().from('savings_goals').insert({ name: g.name, target_amount: target, saved_amount: saved, target_date: g.date || null }));
+      const image_url = g.image ? await Api.uploadGoalImage(g.image) : null;
+      await run(requireClient().from('savings_goals').insert({ name: g.name, target_amount: target, saved_amount: saved, target_date: g.date || null, image_url }));
+    },
+    async setGoalImage(goal, file) {
+      const url = await Api.uploadGoalImage(file);
+      await run(requireClient().from('savings_goals').update({ image_url: url }).eq('id', goal.id));
+      Api._removeGoalImage(goal.image_url);
     },
     async depositGoal(goal, amount) {
       const n = Math.round(Number(amount));
       if (!(n > 0)) throw new Error('Nominal setoran harus lebih dari 0.');
       await run(requireClient().from('savings_goals').update({ saved_amount: Number(goal.saved_amount) + n }).eq('id', goal.id));
     },
-    async deleteGoal(id) { await run(requireClient().from('savings_goals').delete().eq('id', id)); },
+    async deleteGoal(goal) { await run(requireClient().from('savings_goals').delete().eq('id', goal.id)); Api._removeGoalImage(goal.image_url); },
     async getRecurring() { return run(requireClient().from('recurring_transactions').select('*').order('next_date')); },
     async addRecurring(r) {
       const amount = Math.round(Number(r.amount));
       if (!(amount > 0) || !r.next_date) throw new Error('Nominal dan tanggal wajib diisi.');
       await run(requireClient().from('recurring_transactions').insert({ type: r.type, category: r.category, amount, note: r.note || null, method: r.method || null, frequency: r.frequency, next_date: r.next_date }));
+    },
+    async updateRecurring(id, r) {
+      const amount = Math.round(Number(r.amount));
+      if (!(amount > 0) || !r.next_date) throw new Error('Nominal dan tanggal wajib diisi.');
+      await run(requireClient().from('recurring_transactions').update({ type: r.type, category: r.category, amount, note: r.note || null, method: r.method || null, frequency: r.frequency, next_date: r.next_date }).eq('id', id));
     },
     async deleteRecurring(id) { await run(requireClient().from('recurring_transactions').delete().eq('id', id)); },
     async processRecurring() { return Number(await run(requireClient().rpc('process_recurring'))) || 0; },
