@@ -302,6 +302,20 @@
         <div class="panel"><h3 class="panel__title"><i class="fa-solid fa-chart-column"></i> Pemasukan vs Pengeluaran (6 bulan)</h3><div class="chart-box"><canvas id="finChart"></canvas></div></div>
         <div class="panel"><h3 class="panel__title"><i class="fa-solid fa-receipt"></i> Transaksi Terakhir</h3><ul class="history" id="txRecent"></ul></div>
       </div>
+      <div class="grid-2">
+        <div class="panel">
+          <div class="sum-head"><h3 class="panel__title"><i class="fa-solid fa-bullseye"></i> Anggaran Bulan Ini</h3><button type="button" class="btn btn--ghost" data-goto="anggaran">Kelola →</button></div>
+          <div id="sumBudget"></div>
+        </div>
+        <div class="panel">
+          <div class="sum-head"><h3 class="panel__title"><i class="fa-solid fa-sack-dollar"></i> Target Tabungan</h3><button type="button" class="btn btn--ghost" data-goto="tabungan">Kelola →</button></div>
+          <div id="sumGoals"></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="sum-head"><h3 class="panel__title"><i class="fa-solid fa-repeat"></i> Transaksi Berulang Mendatang</h3><button type="button" class="btn btn--ghost" data-goto="berulang">Kelola →</button></div>
+        <ul class="history" id="sumRec"></ul>
+      </div>
     </section>
 
     <section class="view" id="view-transaksi">
