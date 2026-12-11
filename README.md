@@ -1,4 +1,4 @@
-# 🌙 Smart Study Planner — MoonKnight Edition (Vercel / Netlify + Supabase)
+# 🌙 Smart Study & Finance Planner — MoonKnight Edition (Netlify + Supabase)
 
 Versi ini sudah dimigrasikan dari Express + SQLite ke arsitektur **tanpa server**:
 
@@ -44,26 +44,6 @@ window.APP_CONFIG = {
    (publish directory: `frontend`).
 3. Opsional: daripada mengedit `config.js`, isi **Site configuration → Environment variables**:
    `SUPABASE_URL` dan `SUPABASE_ANON_KEY`. `build.js` akan membuat `config.js` saat build.
-
-### 3b. Deploy ke Vercel
-File `vercel.json` sudah disiapkan (output = `frontend`, build = `node build.js`).
-
-**Lewat Git (disarankan):**
-1. Push proyek ke GitHub.
-2. <https://vercel.com/new> → **Import** repo. Biarkan *Framework Preset* = **Other**;
-   Build Command, Output Directory, dan Install Command otomatis terbaca dari `vercel.json`.
-3. (Opsional) Di **Settings → Environment Variables** isi `SUPABASE_URL` dan `SUPABASE_ANON_KEY`
-   — `build.js` akan menulis `config.js` saat build. Jika kosong, `config.js` yang ada dipakai.
-4. Klik **Deploy**.
-
-**Lewat CLI:**
-```bash
-npm i -g vercel
-vercel          # preview
-vercel --prod   # production
-```
-
-Setelah live, isi **Site URL** di Supabase → Authentication → URL Configuration dengan domain `*.vercel.app`-mu.
 
 ### 4. Setelah situs live
 Di Supabase → **Authentication → URL Configuration**, isi **Site URL** dengan alamat Netlify-mu
